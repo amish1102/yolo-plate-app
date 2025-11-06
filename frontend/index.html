@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>License Plate Detection</title>
+  <style>
+    body {
+      font-family: "Segoe UI", Tahoma, Geneva, Verdana, sans-serif;
+      background-color: #f5f7fa;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      height: 100vh;
+      margin: 0;
+    }
+    .container {
+      background: white;
+      padding: 30px;
+      border-radius: 15px;
+      box-shadow: 0 0 15px rgba(0, 0, 0, 0.1);
+      text-align: center;
+      width: 400px;
+    }
+    h1 {
+      color: #2c3e50;
+      margin-bottom: 20px;
+    }
+    input[type="file"] {
+      padding: 10px;
+      margin-bottom: 15px;
+      border: 2px solid #3498db;
+      border-radius: 8px;
+      cursor: pointer;
+    }
+    button {
+      background-color: #3498db;
+      color: white;
+      padding: 10px 20px;
+      border: none;
+      border-radius: 8px;
+      cursor: pointer;
+      transition: 0.2s;
+    }
+    button:hover {
+      background-color: #2980b9;
+    }
+    #status {
+      margin-top: 15px;
+      color: #2c3e50;
+      font-weight: bold;
+    }
+    #resultImage {
+      display: none;
+      max-width: 100%;
+      margin-top: 20px;
+      border-radius: 10px;
+      box-shadow: 0 0 8px rgba(0, 0, 0, 0.2);
+    }
+    #countLabel {
+      position: fixed;
+      bottom: 20px;
+      right: 20px;
+      background-color: rgba(0, 0, 0, 0.75);
+      color: white;
+      padding: 8px 12px;
+      border-radius: 8px;
+      font-size: 14px;
+      display: none;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>🚗 License Plate Detection</h1>
+    <input type="file" id="imageInput" accept="image/*" />
+    <br>
+    <button id="detectButton">Detect</button>
+    <p id="status"></p>
+    <img id="resultImage" alt="Detected result will appear here" />
+  </div>
+
+  <div id="countLabel"></div>
+
+  <script>
+    document.getElementById("detectButton").addEventListener("click", async () => {
+      const fileInput = document.getElementById("imageInput");
+      const status = document.getElementById("status");
+      const resultImage = document.getElementById("resultImage");
+      const countLabel = document.getElementById("countLabel");
+
+      if (!fileInput.files.length) {
+        alert("Please upload an image first.");
+        return;
+      }
+
+      const file = fileInput.files[0];
+      const formData = new FormData();
+      formData.append("file", file);
+
+      status.textContent = "Detecting...";
+      resultImage.style.display = "none";
+      countLabel.style.display = "none";
+
+      try {
+        const response = await fetch("http://127.0.0.1:8000/detect/", {
+          method: "POST",
+          body: formData,
+        });
+
+        if (!response.ok) throw new Error("Detection failed.");
+
+        const blob = await response.blob();
+        console.log("Blob type:", blob.type);
+
+        if (blob.type.startsWith("image/")) {
+          const imgUrl = URL.createObjectURL(blob);
+          resultImage.src = imgUrl;
+          resultImage.style.display = "block";
+          status.textContent = "Detection Complete ✅";
+
+          // Optionally, show count (FastAPI can send it in headers)
+          const count = response.headers.get("X-Plate-Count");
+          if (count) {
+            countLabel.textContent = `${count} license plate(s) detected`;
+            countLabel.style.display = "block";
+          }
+        } else {
+          status.textContent = "No image returned from server.";
+          console.error(await response.text());
+        }
+      } catch (err) {
+        console.error(err);
+        status.textContent = "❌ Error during detection.";
+      }
+    });
+  </script>
+</body>
+</html>
